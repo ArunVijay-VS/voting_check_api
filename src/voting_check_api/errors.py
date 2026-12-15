@@ -29,3 +29,9 @@ class NotValidAgeError(ApiError):
     status_code = 400
     message = "Please enter a valid age between 1 and 120."
     field = ENTERED_AGE_FIELD
+
+
+class UnexpectedFailureError(ApiError):
+    code = ErrorCode.UNEXPECTED_FAILURE
+    status_code = 500
+    message = "We couldn't check your eligibility right now. Please try again."
