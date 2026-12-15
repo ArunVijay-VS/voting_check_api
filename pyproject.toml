@@ -1,0 +1,39 @@
+[project]
+name = "voting-check-api"
+version = "0.1.0"
+description = "Age Eligibility Check API: tells a member of the public whether an entered age is eligible to vote."
+readme = "README.md"
+authors = [
+    { name = "Arun Vijay", email = "346873629+ArunVijay-VS@users.noreply.github.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.168.0",
+    "pydantic-settings>=2.16.4",
+    "uvicorn>=0.56.0",
+]
+
+[project.scripts]
+voting-check-api = "voting_check_api.main:run"
+
+[build-system]
+requires = ["uv_build>=0.11.32,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
