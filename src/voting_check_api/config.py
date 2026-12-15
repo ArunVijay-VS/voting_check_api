@@ -11,3 +11,5 @@ class Settings(BaseSettings):
     host: str = "localhost"
     port: int = 8080
     base_path: str = "/age-eligibility/v1"
+    service_name: str = "age-eligibility-service"
+    environment: str = "local"

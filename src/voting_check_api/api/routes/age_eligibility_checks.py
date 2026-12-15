@@ -2,12 +2,12 @@
 
 import json
 from typing import Any
-from uuid import uuid4
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from voting_check_api.errors import NotValidAgeError
+from voting_check_api.errors import ApiError, NotValidAgeError, UnexpectedFailureError
+from voting_check_api.logging_setup import CORRELATION_ID_HEADER, get_logger
 from voting_check_api.schemas.age_eligibility import (
     AgeEligibilityCheckResponse,
     EligibilityMessage,
@@ -15,7 +15,6 @@ from voting_check_api.schemas.age_eligibility import (
 )
 from voting_check_api.services.age_validation import validate_entered_age
 
-CORRELATION_ID_HEADER = "X-Correlation-ID"
 LOWEST_ELIGIBLE_AGE = 18
 _MESSAGES: dict[EligibilityStatus, EligibilityMessage] = {
     EligibilityStatus.ELIGIBLE: "You are eligible to vote.",
@@ -25,13 +24,6 @@ _MESSAGES: dict[EligibilityStatus, EligibilityMessage] = {
 _HELD_BACK_FIELDS = {"checked_age"}
 
 router = APIRouter()
-
-
-def bind_correlation_id(request: Request) -> str:
-    """Use the caller's correlation ID, or create one; kept on the request for every response."""
-    correlation_id = request.headers.get(CORRELATION_ID_HEADER) or str(uuid4())
-    request.state.correlation_id = correlation_id
-    return correlation_id
 
 
 def decide_eligibility(age: int) -> EligibilityStatus:
@@ -51,18 +43,38 @@ async def _read_entered_age(request: Request) -> Any:
     return body.get("enteredAge")
 
 
-@router.post("/age-eligibility-checks", operation_id="checkAgeEligibility")
-async def check_age_eligibility(request: Request) -> JSONResponse:
-    correlation_id = bind_correlation_id(request)
-    entered_age = await _read_entered_age(request)
+def _validate(entered_age: Any) -> int:
     if entered_age is not None and not isinstance(entered_age, str):
         raise NotValidAgeError()
-    age = validate_entered_age(entered_age)
+    return validate_entered_age(entered_age)
+
+
+@router.post("/age-eligibility-checks", operation_id="checkAgeEligibility")
+async def check_age_eligibility(request: Request) -> JSONResponse:
+    correlation_id: str = request.state.correlation_id
+    try:
+        body = _check(await _read_entered_age(request))
+    except ApiError as refusal:
+        get_logger().warning(
+            "Request validation refused",
+            extra={"fields": {"errorCode": refusal.code.value, "field": refusal.field}},
+        )
+        raise
+    except Exception as failure:
+        get_logger().error(
+            "Check failed unexpectedly",
+            exc_info=failure,
+            extra={"fields": {"errorCode": UnexpectedFailureError.code.value}},
+        )
+        raise UnexpectedFailureError() from failure
+    return JSONResponse(body, headers={CORRELATION_ID_HEADER: correlation_id})
+
+
+def _check(entered_age: Any) -> dict[str, Any]:
+    age = _validate(entered_age)
     status = decide_eligibility(age)
+    get_logger().info("Eligibility decided", extra={"fields": {"eligibilityStatus": status.value}})
     outcome = AgeEligibilityCheckResponse(
         checked_age=age, eligibility_status=status, eligibility_message=_MESSAGES[status]
     )
-    return JSONResponse(
-        outcome.model_dump(mode="json", by_alias=True, exclude=_HELD_BACK_FIELDS),
-        headers={CORRELATION_ID_HEADER: correlation_id},
-    )
+    return outcome.model_dump(mode="json", by_alias=True, exclude=_HELD_BACK_FIELDS)

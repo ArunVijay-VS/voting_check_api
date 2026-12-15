@@ -5,11 +5,8 @@ from datetime import UTC, datetime
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from voting_check_api.api.routes.age_eligibility_checks import (
-    CORRELATION_ID_HEADER,
-    bind_correlation_id,
-)
 from voting_check_api.errors import ApiError, UnexpectedFailureError
+from voting_check_api.logging_setup import CORRELATION_ID_HEADER, bind_correlation_id
 from voting_check_api.schemas.age_eligibility import ErrorDetail, ErrorResponse
 
 
