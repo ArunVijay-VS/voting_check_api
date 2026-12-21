@@ -44,8 +44,6 @@ async def _read_entered_age(request: Request) -> Any:
 
 
 def _validate(entered_age: Any) -> int:
-    if entered_age is not None and not isinstance(entered_age, str):
-        raise NotValidAgeError()
     return validate_entered_age(entered_age)
 
 
@@ -54,11 +52,7 @@ async def check_age_eligibility(request: Request) -> JSONResponse:
     correlation_id: str = request.state.correlation_id
     try:
         body = _check(await _read_entered_age(request))
-    except ApiError as refusal:
-        get_logger().warning(
-            "Request validation refused",
-            extra={"fields": {"errorCode": refusal.code.value, "field": refusal.field}},
-        )
+    except ApiError:
         raise
     except Exception as failure:
         get_logger().error(
