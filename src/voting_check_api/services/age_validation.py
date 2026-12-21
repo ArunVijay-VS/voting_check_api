@@ -25,7 +25,4 @@ def validate_entered_age(entered_age: str | None) -> int:
     significant = trimmed.lstrip("0") or "0"
     if len(significant) > _MAX_SIGNIFICANT_DIGITS:
         raise NotValidAgeError()
-    age = int(significant)
-    if not LOWEST_VALID_AGE <= age <= HIGHEST_VALID_AGE:
-        raise NotValidAgeError()
-    return age
+    return int(significant)
