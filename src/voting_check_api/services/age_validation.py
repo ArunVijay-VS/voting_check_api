@@ -14,4 +14,18 @@ _MAX_SIGNIFICANT_DIGITS = len(str(HIGHEST_VALID_AGE))
 
 
 def validate_entered_age(entered_age: str | None) -> int:
-
+      """Return the whole-number age, or raise the refusal the first failing rule names."""
+    if entered_age is None:
+        raise BlankAgeError()
+    trimmed = entered_age.strip(" ")
+    if not trimmed:
+        raise BlankAgeError()
+    if not _DIGITS_ONLY.fullmatch(trimmed):
+        raise NotValidAgeError()
+    significant = trimmed.lstrip("0") or "0"
+    if len(significant) > _MAX_SIGNIFICANT_DIGITS:
+        raise NotValidAgeError()
+    age = int(significant)
+    if not LOWEST_VALID_AGE <= age <= HIGHEST_VALID_AGE:
+        raise NotValidAgeError()
+    return age
